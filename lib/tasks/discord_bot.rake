@@ -274,19 +274,22 @@ namespace :discord do
         bot_thread = Thread.new { bot.run }
 
         # Vérifier régulièrement si le thread du bot est toujours en vie
-        last_cleanup_date = nil
+        # Heures des restarts serveurs : le nettoyage a lieu à HH:15
+        cleanup_hours = [4, 16]
+        last_cleanup_slot = nil
         loop do
           sleep 60
 
-          # Nettoyage post-restart serveurs (~4h15). Les joueurs présents au moment
+          # Nettoyage post-restart serveurs (~4h15 et ~16h15). Les joueurs présents au moment
           # du restart ne génèrent pas de "Player logged off" Discord : leur session
-          # reste online: true à tort. On force le disconnect une fois par jour.
+          # reste online: true à tort. On force le disconnect après chaque restart.
           now = Time.current
-          if now.hour == 4 && now.min >= 15 && last_cleanup_date != now.to_date
+          current_slot = [now.to_date, now.hour]
+          if cleanup_hours.include?(now.hour) && now.min >= 15 && last_cleanup_slot != current_slot
             begin
               count = GameSession.online.count
               GameSession.online.update_all(online: false, updated_at: now)
-              last_cleanup_date = now.to_date
+              last_cleanup_slot = current_slot
               puts "[#{now}] Nettoyage post-restart: #{count} sessions passées hors-ligne"
             rescue => e
               puts "Erreur nettoyage post-restart: #{e.message}"
