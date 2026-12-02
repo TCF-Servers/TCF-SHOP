@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_05_12_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_02_100003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -36,6 +36,42 @@ ActiveRecord::Schema[7.1].define(version: 2026_05_12_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["player_id"], name: "index_game_sessions_on_player_id", unique: true
+  end
+
+  create_table "monthly_reward_distributions", force: :cascade do |t|
+    t.date "month", null: false
+    t.bigint "distributed_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["distributed_by_id"], name: "index_monthly_reward_distributions_on_distributed_by_id"
+    t.index ["month"], name: "index_monthly_reward_distributions_on_month", unique: true
+  end
+
+  create_table "monthly_reward_tiers", force: :cascade do |t|
+    t.integer "rank", null: false
+    t.integer "points", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["rank"], name: "index_monthly_reward_tiers_on_rank", unique: true
+  end
+
+  create_table "monthly_rewards", force: :cascade do |t|
+    t.bigint "monthly_reward_distribution_id", null: false
+    t.bigint "player_id"
+    t.string "eos_id", null: false
+    t.string "in_game_name"
+    t.integer "rank", null: false
+    t.integer "votes_count", null: false
+    t.integer "points", null: false
+    t.integer "status", default: 0, null: false
+    t.text "rcon_response"
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["monthly_reward_distribution_id", "player_id"], name: "index_monthly_rewards_on_distribution_and_player", unique: true
+    t.index ["monthly_reward_distribution_id"], name: "index_monthly_rewards_on_monthly_reward_distribution_id"
+    t.index ["player_id"], name: "index_monthly_rewards_on_player_id"
+    t.index ["status"], name: "index_monthly_rewards_on_status"
   end
 
   create_table "players", force: :cascade do |t|
@@ -123,6 +159,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_05_12_120000) do
   add_foreign_key "banned_players", "players", on_delete: :nullify
   add_foreign_key "banned_players", "users", column: "banned_by_id", on_delete: :nullify
   add_foreign_key "game_sessions", "players"
+  add_foreign_key "monthly_reward_distributions", "users", column: "distributed_by_id", on_delete: :nullify
+  add_foreign_key "monthly_rewards", "monthly_reward_distributions", on_delete: :cascade
+  add_foreign_key "monthly_rewards", "players", on_delete: :nullify
   add_foreign_key "rcon_executions", "players"
   add_foreign_key "rcon_executions", "rcon_command_templates"
   add_foreign_key "rcon_executions", "users"

@@ -35,6 +35,9 @@ PLAYER_NAMES = %w[
 ]
 
 puts "Suppression des anciennes données..."
+MonthlyRewardDistribution.destroy_all
+MonthlyRewardTier.destroy_all
+Vote.delete_all
 GameSession.destroy_all
 Player.destroy_all
 
@@ -49,7 +52,7 @@ PLAYER_NAMES.each_with_index do |name, i|
     tribe_name: ["Les Guerriers", "Shadow Tribe", "Phoenix Rising", "Iron Legion", "Night Wolves"].sample,
     discord_name: "#{name.downcase}##{rand(1000..9999)}",
     discord_id: rand(100000000000000000..999999999999999999).to_s,
-    votes_count: rand(0..50)
+    votes_count: 0
   )
 
   # Tous les joueurs sont en ligne
@@ -62,6 +65,48 @@ PLAYER_NAMES.each_with_index do |name, i|
 end
 
 puts "Seed terminé: #{Player.count} joueurs créés, #{GameSession.where(online: true).count} en ligne"
+
+# Création des votes
+# Mois précédent : nombres de votes fixes avec des égalités volontaires pour tester le
+# classement dense des récompenses mensuelles (ex. 48/48, 42/42/42).
+# Mois en cours : nombre aléatoire, étalé jusqu'à maintenant.
+puts "\nCréation des votes..."
+LAST_MONTH_VOTES = [50, 48, 48, 45, 42, 42, 42, 40, 37, 35, 35, 30, 28, 25, 20, 18, 15, 12, 8, 5, 3]
+
+def random_time_in(range)
+  Time.zone.at(rand(range.begin.to_f..range.end.to_f))
+end
+
+last_month = Time.current.last_month.all_month
+current_month = Time.current.beginning_of_month..Time.current
+points = 150
+now = Time.current
+
+Player.order(:id).each_with_index do |player, i|
+  valid_last = LAST_MONTH_VOTES[i % LAST_MONTH_VOTES.size]
+  valid_current = rand(0..25)
+  # Quelques votes refusés (limite de 3 votes / 2h dépassée)
+  invalid = rand(0..4)
+
+  rows = []
+  valid_last.times { rows << { created_at: random_time_in(last_month), vote_valid: true } }
+  valid_current.times { rows << { created_at: random_time_in(current_month), vote_valid: true } }
+  invalid.times { rows << { created_at: random_time_in(last_month.begin..now), vote_valid: false } }
+
+  Vote.insert_all!(rows.map do |row|
+    row.merge(player_id: player.id, source: "topserveur", points_awarded: points, processed: true,
+              map_name: MAPS.sample, updated_at: row[:created_at])
+  end)
+  player.update_columns(votes_count: valid_last + valid_current)
+
+  puts "  - #{player.in_game_name}: #{valid_last} votes le mois dernier, #{valid_current} ce mois-ci, #{invalid} refusés"
+end
+
+# Barème des récompenses mensuelles (rangs 1 à 10)
+puts "\nCréation du barème des récompenses mensuelles..."
+[5000, 3000, 2000, 1500, 1200, 1000, 800, 600, 400, 200].each.with_index(1) do |pts, rank|
+  MonthlyRewardTier.create!(rank: rank, points: pts)
+end
 
 # Création des utilisateurs admin
 puts "\nCréation des utilisateurs admin..."
@@ -146,6 +191,8 @@ end
 
 puts "\nSeed complet!"
 puts "  - #{Player.count} joueurs"
+puts "  - #{Vote.count} votes (#{Vote.where(vote_valid: true).count} valides)"
+puts "  - #{MonthlyRewardTier.count} paliers de récompenses"
 puts "  - #{User.count} utilisateurs"
 puts "  - #{RconCommandTemplate.count} templates RCON"
 puts "  - #{RconExecution.count} exécutions RCON"

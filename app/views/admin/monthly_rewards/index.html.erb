@@ -1,0 +1,176 @@
+<% content_for(:page_title) { "Récompenses mensuelles" } %>
+
+<%# ---------- Barème ---------- %>
+<div class="admin-section">
+  <div class="admin-section-header">
+    <h2 class="admin-section-title">
+      <span class="admin-section-title-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+          <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+        </svg>
+      </span>
+      Barème des récompenses
+    </h2>
+  </div>
+
+  <%= form_with url: tiers_admin_monthly_rewards_path, method: :patch, class: "admin-rewards-tiers-form" do %>
+    <p class="admin-rewards-hint">
+      Points de Shop par rang. Classement dense : les ex-aequo partagent le même rang et la même récompense.
+      Laisser vide pour ne rien attribuer à ce rang.
+    </p>
+    <div class="admin-rewards-tiers">
+      <% (1..MonthlyRewardTier::MAX_RANK).each do |rank| %>
+        <label class="admin-rewards-tier">
+          <span class="admin-rewards-tier-rank">#<%= rank %></span>
+          <%= number_field_tag "tiers[#{rank}]", @tiers[rank], min: 1, step: 1,
+                               class: "form-control", placeholder: "—" %>
+        </label>
+      <% end %>
+    </div>
+    <%= submit_tag "Enregistrer le barème", class: "admin-btn admin-btn-primary" %>
+  <% end %>
+</div>
+
+<%# ---------- Prévisualisation du mois précédent ---------- %>
+<div class="admin-section">
+  <div class="admin-section-header">
+    <h2 class="admin-section-title">
+      <span class="admin-section-title-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>
+        </svg>
+      </span>
+      Top votants — <%= @month_label %>
+    </h2>
+
+    <% if @already_distributed %>
+      <span class="admin-status-badge success">Déjà distribué</span>
+    <% elsif @tiers.empty? %>
+      <span class="admin-status-badge neutral">Définissez d'abord le barème</span>
+    <% else %>
+      <div data-controller="reward-confirm"
+           data-reward-confirm-title-value="Distribuer les récompenses de <%= @month_label %> ?"
+           data-reward-confirm-empty-value="<%= @preview.empty? %>">
+        <template data-reward-confirm-target="list">
+          <%= render "confirm_list", preview: @preview %>
+        </template>
+        <%= button_to "Distribuer les récompenses de #{@month_label}", admin_monthly_rewards_path,
+                      method: :post, class: "admin-btn admin-btn-primary",
+                      form: { data: { reward_confirm_target: "form" } },
+                      data: { action: "click->reward-confirm#confirm" } %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="admin-table-container">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Rang</th>
+          <th>Joueur</th>
+          <th>Tribu</th>
+          <th>Votes</th>
+          <th class="text-end">Points</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @preview.each do |entry| %>
+          <tr>
+            <td><span class="admin-rewards-rank admin-rewards-rank--<%= entry.rank %>"><%= entry.rank %></span></td>
+            <td><%= link_to entry.player.in_game_name.presence || entry.player.eos_id,
+                            edit_admin_player_path(entry.player), class: "admin-banlist-player-link" %></td>
+            <td><%= entry.player.tribe_name.presence || "—" %></td>
+            <td><%= entry.vote_count %></td>
+            <td class="text-end"><strong><%= number_with_delimiter(entry.points, delimiter: " ") %></strong></td>
+          </tr>
+        <% end %>
+        <% if @preview.empty? %>
+          <tr>
+            <td colspan="5" class="admin-table-empty">
+              <%= @tiers.empty? ? "Aucun palier défini" : "Aucun votant éligible pour #{@month_label}" %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%# ---------- Historique ---------- %>
+<div class="admin-section">
+  <div class="admin-section-header">
+    <h2 class="admin-section-title">
+      <span class="admin-section-title-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>
+        </svg>
+      </span>
+      Historique des distributions
+    </h2>
+  </div>
+
+  <% if @distributions.empty? %>
+    <p class="admin-table-empty">Aucune distribution pour le moment.</p>
+  <% end %>
+
+  <% @distributions.each do |distribution| %>
+    <% rewards = distribution.monthly_rewards %>
+    <% failed = rewards.count { |r| !r.sent? } %>
+    <div class="admin-rewards-history" id="<%= dom_id(distribution) %>">
+      <div class="admin-rewards-history-head">
+        <div>
+          <h3><%= MonthlyRewardDistributor.month_label(distribution.month).capitalize %></h3>
+          <p>
+            Distribué le <%= distribution.created_at.strftime("%d/%m/%Y à %H:%M") %>
+            par <%= distribution.distributed_by&.player&.in_game_name.presence || distribution.distributed_by&.email || "—" %>
+            · <%= rewards.size %> joueur(s) · <%= number_with_delimiter(rewards.sum(&:points), delimiter: " ") %> points
+          </p>
+        </div>
+        <% if failed.positive? %>
+          <%= button_to "Réessayer les échecs (#{failed})", retry_admin_monthly_reward_path(distribution),
+                        method: :post, class: "admin-btn admin-btn-danger" %>
+        <% end %>
+      </div>
+
+      <div class="admin-table-container">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Rang</th>
+              <th>Joueur</th>
+              <th>Votes</th>
+              <th>Points</th>
+              <th>Statut</th>
+              <th>Réponse RCON</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% rewards.each do |reward| %>
+              <tr>
+                <td><span class="admin-rewards-rank admin-rewards-rank--<%= reward.rank %>"><%= reward.rank %></span></td>
+                <td>
+                  <%= reward.in_game_name.presence || reward.eos_id %>
+                  <% unless reward.player %><span class="text-muted">(supprimé)</span><% end %>
+                </td>
+                <td><%= reward.votes_count %></td>
+                <td><%= number_with_delimiter(reward.points, delimiter: " ") %></td>
+                <td>
+                  <% case reward.status %>
+                  <% when "sent" %>
+                    <span class="admin-status-badge success">Envoyé</span>
+                  <% when "failed" %>
+                    <span class="admin-status-badge error">Échec</span>
+                  <% else %>
+                    <span class="admin-status-badge neutral">En attente</span>
+                  <% end %>
+                </td>
+                <td class="admin-rewards-response"><%= truncate(reward.rcon_response.to_s, length: 80).presence || "—" %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% end %>
+</div>
