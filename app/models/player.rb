@@ -4,6 +4,7 @@ class Player < ApplicationRecord
   has_many :votes, dependent: :destroy
   has_many :valid_votes, -> { where(vote_valid: true) }, class_name: 'Vote'
   has_many :rcon_executions, dependent: :nullify
+  has_many :monthly_rewards, dependent: :nullify
 
   validates :eos_id, uniqueness: true, allow_blank: true
   

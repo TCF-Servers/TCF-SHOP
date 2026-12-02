@@ -1,0 +1,26 @@
+<% if preview.empty? %>
+  <p>Aucun joueur ne sera récompensé (aucun votant éligible sur un rang doté d'un palier).</p>
+<% else %>
+  <p class="reward-confirm-summary">
+    <strong><%= preview.size %></strong> joueur(s) vont recevoir
+    <strong><%= number_with_delimiter(preview.sum(&:points), delimiter: " ") %></strong> points au total :
+  </p>
+  <div class="reward-confirm-list">
+    <table>
+      <thead>
+        <tr><th>Rang</th><th>Joueur</th><th>Votes</th><th>Points</th></tr>
+      </thead>
+      <tbody>
+        <% preview.each do |entry| %>
+          <tr>
+            <td>#<%= entry.rank %></td>
+            <td><%= entry.player.in_game_name.presence || entry.player.eos_id %></td>
+            <td><%= entry.vote_count %></td>
+            <td><%= number_with_delimiter(entry.points, delimiter: " ") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p class="reward-confirm-warning">Les points sont envoyés immédiatement via RCON (AddPoints). Action non réversible.</p>
+<% end %>

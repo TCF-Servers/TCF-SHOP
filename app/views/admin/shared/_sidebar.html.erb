@@ -40,6 +40,16 @@
         </svg>
         Banlist
       <% end %>
+      <% if current_user&.superadmin? %>
+        <%= link_to admin_monthly_rewards_path, class: "admin-nav-item #{'active' if controller_name == 'monthly_rewards'}" do %>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="8" r="7"/>
+            <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>
+          </svg>
+          Récompenses
+          <span class="admin-nav-badge superadmin">SA</span>
+        <% end %>
+      <% end %>
     </div>
 
     <div class="admin-nav-section">
