@@ -18,7 +18,13 @@
         <% end %>
       </span>
     <% else %>
-      <span class="admin-status-badge">Hors ligne</span>
+      <% if player.game_session %>
+        <span class="admin-status-badge" title="Dernière connexion : <%= l(player.game_session.updated_at, format: '%d/%m/%Y %H:%M') %>">
+          Vu il y a <%= player.game_session.offline_duration %>
+        </span>
+      <% else %>
+        <span class="admin-status-badge">Jamais connecté</span>
+      <% end %>
     <% end %>
   </td>
   <td><%= player.votes_count || 0 %></td>
