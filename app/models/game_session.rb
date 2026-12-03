@@ -29,6 +29,28 @@ class GameSession < ApplicationRecord
     end
   end
 
+  # Temps écoulé depuis la dernière déconnexion (updated_at = moment du passage hors ligne)
+  def offline_duration
+    return nil if online?
+
+    seconds = (Time.current - updated_at).to_i
+    minutes = seconds / 60
+    hours = minutes / 60
+    days = hours / 24
+
+    if days >= 365
+      "#{days / 365} an#{'s' if days >= 730}"
+    elsif days >= 30
+      "#{days / 30} mois"
+    elsif days > 0
+      "#{days} j"
+    elsif hours > 0
+      "#{hours}h #{(minutes % 60).to_s.rjust(2, '0')}min"
+    else
+      "#{minutes}min"
+    end
+  end
+
   # Nom de map formaté (sans _WP)
   def formatted_map_name
     return nil unless map_name
