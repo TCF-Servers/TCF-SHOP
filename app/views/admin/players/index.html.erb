@@ -35,6 +35,11 @@
                            autocomplete: "off",
                            class: "admin-search-input" %>
       </div>
+      <%# Conserve le tri actif pendant la recherche %>
+      <% if @sort %>
+        <%= hidden_field_tag :sort, @sort, id: nil %>
+        <%= hidden_field_tag :direction, @direction, id: nil %>
+      <% end %>
     <% end %>
 
     <%= render "player_modal" %>
@@ -45,12 +50,12 @@
       <table class="admin-table">
         <thead>
           <tr>
-            <th>Pseudo</th>
-            <th>Plateforme</th>
-            <th>Tribu</th>
-            <th>Discord</th>
-            <th>Statut</th>
-            <th>Votes</th>
+            <%= sortable_th "Pseudo", "name" %>
+            <%= sortable_th "Plateforme", "platform" %>
+            <%= sortable_th "Tribu", "tribe" %>
+            <%= sortable_th "Discord", "discord" %>
+            <%= sortable_th "Statut", "status" %>
+            <%= sortable_th "Votes", "votes" %>
             <th class="text-end">Actions</th>
           </tr>
         </thead>

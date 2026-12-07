@@ -153,6 +153,33 @@
     border-bottom: 1px solid $admin-border-subtle;
   }
 
+  .admin-table-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+      color: $admin-text-primary;
+    }
+
+    &.active {
+      color: $admin-accent-orange;
+    }
+  }
+
+  .admin-table-sort-indicator {
+    font-size: 9px;
+    opacity: 0.5;
+  }
+
+  .admin-table-sort:hover .admin-table-sort-indicator,
+  .admin-table-sort.active .admin-table-sort-indicator {
+    opacity: 1;
+  }
+
   td {
     padding: 16px 20px;
     font-size: 14px;
