@@ -2,17 +2,39 @@ module Admin
   class PlayersController < BaseController
     before_action :set_player, only: [:edit, :update, :destroy]
 
+    PLAYERS = Player.arel_table
+    SESSIONS = GameSession.arel_table
+
+    # Tri texte insensible à la casse, valeurs vides toujours à la fin
+    TEXT_SORT = ->(column) { ->(dir) { [PLAYERS[column].lower.public_send(dir).nulls_last] } }
+
+    # Colonnes triables : clé d'URL => lambda(direction) qui renvoie les clauses de tri Arel.
+    SORTABLE_COLUMNS = {
+      "name" => TEXT_SORT.call(:in_game_name),
+      "platform" => TEXT_SORT.call(:platform_name),
+      "tribe" => TEXT_SORT.call(:tribe_name),
+      "discord" => TEXT_SORT.call(:discord_name),
+      # votes_count nul compté comme 0
+      "votes" => ->(dir) { [PLAYERS.coalesce(PLAYERS[:votes_count], 0).public_send(dir)] },
+      # desc : en ligne, puis vus le plus récemment, puis jamais connectés (pas de session)
+      "status" => lambda do |dir|
+        nulls = dir == :desc ? :nulls_last : :nulls_first
+        [SESSIONS[:online], SESSIONS[:updated_at]].map { |column| column.public_send(dir).public_send(nulls) }
+      end
+    }.freeze
+
+    # Direction appliquée au premier clic sur une colonne
+    DEFAULT_DIRECTIONS = Hash.new("asc").merge("status" => "desc", "votes" => "desc").freeze
+
     def index
       authorize Player, :index?
       @query = params[:q].to_s.strip
-      scope = policy_scope(Player)
+      @sort = params[:sort].to_s if SORTABLE_COLUMNS.key?(params[:sort].to_s)
+      @direction = %w[asc desc].include?(params[:direction]) ? params[:direction] : DEFAULT_DIRECTIONS[@sort]
 
-      @players = if @query.present?
-                   scope.includes(:game_session).search_by_query(@query)
-                 else
-                   scope.eager_load(:game_session)
-                        .order(Arel.sql("(game_sessions.online IS TRUE) DESC"), in_game_name: :asc)
-                 end
+      scope = policy_scope(Player).eager_load(:game_session)
+      scope = scope.search_by_query(@query) if @query.present?
+      @players = apply_sort(scope)
     end
 
     def edit
@@ -41,6 +63,15 @@ module Admin
     end
 
     private
+
+    # Tri demandé (remplace le rang pg_search), sinon ordre par défaut :
+    # rang de pertinence en recherche, en ligne d'abord puis pseudo sinon.
+    def apply_sort(scope)
+      return scope.reorder(*SORTABLE_COLUMNS[@sort].call(@direction.to_sym), id: :asc) if @sort
+      return scope if @query.present?
+
+      scope.order(SESSIONS[:online].desc.nulls_last, in_game_name: :asc)
+    end
 
     def set_player
       @player = Player.find(params[:id])
