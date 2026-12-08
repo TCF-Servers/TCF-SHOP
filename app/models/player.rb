@@ -45,7 +45,6 @@ class Player < ApplicationRecord
 
     transaction do
       self.votes_count = valid_votes.count if votes_count.nil?
-      update!(last_seen_at: now)
 
       if game_session.nil?
         create_game_session!(map_name: map_name, online: true)
@@ -53,8 +52,16 @@ class Player < ApplicationRecord
         game_session.connect!(map_name)
       end
 
-      record_tribe!(map_name, ark_tribe_id, tribe_name, now)
+      record_activity!(map_name, ark_tribe_id: ark_tribe_id, tribe_name: tribe_name, at: now)
     end
+  end
+
+  # Enregistre une activité du joueur à l'instant `at`, sans toucher à sa session :
+  # dernière activité sur le cluster et, si l'ID de tribu est valide, tribu et appartenance
+  # sur cette map. Aussi utilisé par la reprise de l'historique Discord (rejouée dans l'ordre).
+  def record_activity!(map_name, ark_tribe_id: nil, tribe_name: nil, at: Time.current)
+    update!(last_seen_at: at)
+    record_tribe!(map_name, ark_tribe_id, tribe_name, at)
   end
 
   def disconnect!

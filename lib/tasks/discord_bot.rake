@@ -67,20 +67,13 @@ namespace :discord do
             if event.channel.id.to_s == joinleave_channel_id
               puts "Message dans le channel joinleave: #{event.content}"
 
-              # Extraire le nom de la map (au début du message)
-              map_name = event.content.match(/\*\*(.*?)_WP:\*\*/).to_a[1]
-              map_name = "#{map_name}_WP" if map_name
+              join_leave = JoinLeaveMessage.parse(event.content)
+              map_name = join_leave&.map_name
 
               # Détecter les connexions
-              if event.content.include?('Player logged in')
-                # Extraire les informations du joueur avec la nouvelle regex
-                platform_name = event.content.match(/\*\*PlatformName:\*\* `(.*?)`/).to_a[1]
-                in_game_name = event.content.match(/\*\*IngameName\*\*: `(.*?)`/).to_a[1]
-                eos_id = event.content.match(/\*\*EOS:\*\* `(.*?)`/).to_a[1]
-                tribe_id = event.content.match(/\*\*TribeId:\*\* `(.*?)`/).to_a[1]
-                tribe_name = event.content.match(/\*\*TribeName:\*\* `(.*?)`/).to_a[1]
-                discord_name = event.content.match(/\*\*DiscordName:\*\* `(.*?)`/).to_a[1]
-                discord_id = event.content.match(/\*\*DiscordId:\*\* `(.*?)`/).to_a[1]
+              if join_leave&.login?
+                eos_id = join_leave.eos_id
+                in_game_name = join_leave.in_game_name
 
                 if eos_id
                   puts "Joueur connecté: #{in_game_name} (EOS: #{eos_id}) sur #{map_name}"
@@ -93,16 +86,16 @@ namespace :discord do
                     player.in_game_name = in_game_name
                   end
 
-                  player.platform_name = platform_name
-                  player.discord_name = discord_name
-                  player.discord_id = discord_id
+                  player.platform_name = join_leave.platform_name
+                  player.discord_name = join_leave.discord_name
+                  player.discord_id = join_leave.discord_id
 
                   # Sauvegarder le joueur
                   player.save
 
                   # Créer une nouvelle session de jeu et mettre à jour la tribu de cette map
                   # (un TribeId à 0 = pas de perso sur cette map : les tribus ne sont pas touchées)
-                  player.connect!(map_name, ark_tribe_id: tribe_id, tribe_name: tribe_name)
+                  player.connect!(map_name, ark_tribe_id: join_leave.ark_tribe_id, tribe_name: join_leave.tribe_name)
                   puts "Session de jeu créée pour #{in_game_name} sur #{map_name}"
 
                   # Traiter les votes non processed lors de la connexion
@@ -114,10 +107,9 @@ namespace :discord do
                 end
 
               # Détecter les déconnexions
-              elsif event.content.include?('Player logged off')
-                # Extraire le nom du joueur
-                in_game_name = event.content.match(/\*\*IngameName\*\*: `(.*?)`/).to_a[1]
-                eos_id = event.content.match(/\*\*EOS:\*\* `(.*?)`/).to_a[1]
+              elsif join_leave&.logoff?
+                in_game_name = join_leave.in_game_name
+                eos_id = join_leave.eos_id
 
                 if eos_id
                   puts "Joueur déconnecté: #{in_game_name} (EOS: #{eos_id})"
