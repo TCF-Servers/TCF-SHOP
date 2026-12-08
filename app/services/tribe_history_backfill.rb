@@ -3,13 +3,15 @@
 #
 # Les messages sont relus du plus ancien au plus récent et appliqués avec leur date
 # d'envoi via Player#record_activity! : le dernier message de chaque joueur l'emporte.
+# Seuls les événements qui comptent pour l'état final sont appliqués (voir latest_events).
 # Les sessions de jeu (en ligne / hors ligne) ne sont pas modifiées.
 # À lancer une fois, de préférence worker arrêté (sinon une connexion pendant la reprise
 # pourrait être écrasée par un message plus ancien).
 class TribeHistoryBackfill
   PAGE_SIZE = 100 # maximum autorisé par l'API Discord
+  PROGRESS_EVERY = 250
 
-  Stats = Struct.new(:messages, :logins, :logoffs, :ignored, :players_created, :unknown_players,
+  Stats = Struct.new(:messages, :applied, :logins, :logoffs, :ignored, :players_created, :unknown_players,
                      :tribes_created, :memberships_before, :memberships_after, keyword_init: true)
 
   # fetch_page : lambda(before_message_id) -> tableau de messages Discord (hash JSON),
@@ -22,16 +24,22 @@ class TribeHistoryBackfill
 
   # dry_run : tout est appliqué dans une transaction annulée à la fin (statistiques seulement)
   def call(dry_run: false)
-    events = collect_events
-    log "#{events.size} messages de connexion/déconnexion depuis le #{@since.strftime('%d/%m/%Y %H:%M')}"
+    messages = collect_events
+    events = latest_events(messages)
+    log "#{messages.size} messages de connexion/déconnexion depuis le #{@since.strftime('%d/%m/%Y %H:%M')}, " \
+        "#{events.size} à appliquer"
 
-    stats = Stats.new(messages: events.size, logins: 0, logoffs: 0, ignored: 0, players_created: 0,
+    stats = Stats.new(messages: messages.size, applied: events.size, logins: 0, logoffs: 0,
+                      ignored: messages.count { |message, _| message.eos_id.blank? }, players_created: 0,
                       unknown_players: 0, tribes_created: 0)
     ActiveRecord::Base.transaction do
       tribes_before = Tribe.count
       stats.memberships_before = TribeMembership.count
 
-      events.each { |message, sent_at| apply(message, sent_at, stats) }
+      events.each.with_index(1) do |(message, sent_at), i|
+        apply(message, sent_at, stats)
+        log "  … #{i}/#{events.size} appliqués" if (i % PROGRESS_EVERY).zero?
+      end
 
       stats.tribes_created = Tribe.count - tribes_before
       stats.memberships_after = TribeMembership.count
@@ -63,10 +71,27 @@ class TribeHistoryBackfill
     events.reverse
   end
 
+  # Le rejeu chronologique ne garde que le dernier état : il suffit d'appliquer, dans l'ordre,
+  # la dernière connexion de chaque (joueur, map, tribu) pour les dates des tribus et les
+  # appartenances, la dernière connexion de chaque joueur (création et infos du joueur) et
+  # son dernier événement (dernière activité). Le résultat est identique au rejeu complet.
+  def latest_events(events)
+    kept = {}
+    events.each_with_index do |(message, _sent_at), index|
+      next if message.eos_id.blank?
+
+      kept[[:last_event, message.eos_id]] = index
+      next unless message.login?
+
+      kept[[:last_login, message.eos_id]] = index
+      tribe_id = Tribe.parse_ark_id(message.ark_tribe_id)
+      kept[[:tribe, message.eos_id, message.map_name, tribe_id]] = index if tribe_id && message.map_name.present?
+    end
+    kept.values.uniq.sort.map { |index| events[index] }
+  end
+
   def apply(message, sent_at, stats)
-    if message.eos_id.blank?
-      stats.ignored += 1
-    elsif message.login?
+    if message.login?
       stats.logins += 1
       player = find_or_create_player(message, stats)
       player.record_activity!(message.map_name, ark_tribe_id: message.ark_tribe_id,
