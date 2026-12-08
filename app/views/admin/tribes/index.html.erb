@@ -15,18 +15,18 @@
 
     <%= form_with url: admin_tribes_path, method: :get,
                   data: { controller: "search-form", action: "change->search-form#submit", turbo_frame: "tribes_table", turbo_action: "advance" },
-                  class: "admin-search-form d-flex gap-2" do |f| %>
+                  class: "admin-filter-form" do |f| %>
       <%= f.select :filter,
                    [["Inactives depuis 1 mois", "inactive"], ["Toutes les tribus", "all"]],
-                   { selected: @filter }, class: "form-select" %>
+                   { selected: @filter }, class: "admin-filter-select", aria: { label: "Filtre d'activité" } %>
       <%= f.select :map,
                    @maps.map { |m| [Tribe.new(map_name: m).formatted_map_name, m] },
-                   { selected: @map, include_blank: "Toutes les maps" }, class: "form-select" %>
+                   { selected: @map, include_blank: "Toutes les maps" }, class: "admin-filter-select", aria: { label: "Map" } %>
     <% end %>
   </div>
 
   <% if @filter == "inactive" %>
-    <p class="text-muted small">
+    <p class="admin-tribes-hint">
       Tribus sans connexion sur leur map depuis 1 mois et dont aucun membre ne s'est connecté
       sur le cluster depuis 1 mois. Une tribu dont les membres jouent sur une autre map n'apparaît pas ici.
     </p>

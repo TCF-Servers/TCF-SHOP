@@ -66,6 +66,48 @@
   }
 }
 
+// Filtres en liste déroulante, assortis au champ de recherche
+.admin-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.admin-filter-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: $admin-bg-elevated;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23737373' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 10px;
+  border: 1px solid $admin-border-medium;
+  color: $admin-text-primary;
+  border-radius: 10px;
+  padding: 9px 36px 9px 14px;
+  font-size: 13px;
+  font-family: "Outfit", sans-serif;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: lighten($admin-border-medium, 12%);
+  }
+
+  &:focus {
+    border-color: $admin-accent-orange;
+    box-shadow: 0 0 0 3px $admin-accent-glow;
+    outline: none;
+  }
+
+  // Liste native : fond sombre (sinon blanc sous Windows/Chrome)
+  option {
+    background: $admin-bg-elevated;
+    color: $admin-text-primary;
+  }
+}
+
 .admin-section-title {
   font-size: 18px;
   font-weight: 600;

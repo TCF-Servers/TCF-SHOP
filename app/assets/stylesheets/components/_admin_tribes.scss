@@ -1,0 +1,19 @@
+// Suivi des tribus (admin)
+
+.admin-tribes-hint {
+  color: $admin-text-secondary;
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+}
+
+.admin-tribes-id {
+  font-family: monospace;
+  font-size: 12px;
+  color: $admin-text-muted;
+  margin-top: 2px;
+}
+
+.admin-tribes-no-member {
+  color: $admin-text-muted;
+  font-style: italic;
+}
