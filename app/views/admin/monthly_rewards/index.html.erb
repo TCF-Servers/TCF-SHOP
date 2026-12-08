@@ -80,7 +80,7 @@
             <td><span class="admin-rewards-rank admin-rewards-rank--<%= entry.rank %>"><%= entry.rank %></span></td>
             <td><%= link_to entry.player.in_game_name.presence || entry.player.eos_id,
                             edit_admin_player_path(entry.player), class: "admin-banlist-player-link" %></td>
-            <td><%= entry.player.tribe_name.presence || "—" %></td>
+            <td><%= entry.player.tribe_names.presence || "—" %></td>
             <td><%= entry.vote_count %></td>
             <td class="text-end"><strong><%= number_with_delimiter(entry.points, delimiter: " ") %></strong></td>
           </tr>

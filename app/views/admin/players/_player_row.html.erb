@@ -6,7 +6,7 @@
     </div>
   </td>
   <td><%= player.platform_name.presence || "-" %></td>
-  <td><%= player.tribe_name.presence || "-" %></td>
+  <td><%= player.tribe_names.presence || "-" %></td>
   <td><%= player.discord_name.presence || "-" %></td>
   <td>
     <% if player.online? %>

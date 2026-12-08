@@ -39,6 +39,7 @@ MonthlyRewardDistribution.destroy_all
 MonthlyRewardTier.destroy_all
 Vote.delete_all
 GameSession.destroy_all
+Tribe.destroy_all
 Player.destroy_all
 
 puts "Création de #{PLAYER_NAMES.size} joueurs..."
@@ -48,20 +49,38 @@ PLAYER_NAMES.each_with_index do |name, i|
     platform_name: "Steam_#{name.downcase}",
     in_game_name: name,
     eos_id: "00#{SecureRandom.hex(16)}",
-    tribe_id: rand(1000..9999).to_s,
-    tribe_name: ["Les Guerriers", "Shadow Tribe", "Phoenix Rising", "Iron Legion", "Night Wolves"].sample,
     discord_name: "#{name.downcase}##{rand(1000..9999)}",
     discord_id: rand(100000000000000000..999999999999999999).to_s,
     votes_count: 0
   )
 
-  # Tous les joueurs sont en ligne
-  player.create_game_session!(
-    map_name: MAPS.sample,
-    online: true
-  )
+  # Tous les joueurs sont en ligne, dans une des 5 tribus (ID propre à chaque map)
+  tribe_index = i % 5
+  map = MAPS.sample
+  player.connect!(map, ark_tribe_id: 1000 + tribe_index * 100 + MAPS.index(map),
+                       tribe_name: ["Les Guerriers", "Shadow Tribe", "Phoenix Rising", "Iron Legion", "Night Wolves"][tribe_index])
 
   puts "  - #{name} créé (#{player.current_map})"
+end
+
+# Cas de nettoyage des tribus
+# - "Vieux Dodos" : aucun membre connecté depuis 2 mois → à nettoyer
+# - "Bidule" (The Island) / "Truc" (The Center) : mêmes joueurs, inactifs sur The Island
+#   mais actifs sur The Center → Bidule ne doit pas être signalée
+puts "Création des cas de test pour le nettoyage des tribus..."
+require "active_support/testing/time_helpers"
+include ActiveSupport::Testing::TimeHelpers
+
+inactive = Player.create!(in_game_name: "OldTimer", eos_id: "00#{SecureRandom.hex(16)}", votes_count: 0)
+travel_to(2.months.ago) do
+  inactive.connect!("Ragnarok_WP", ark_tribe_id: 4242, tribe_name: "Vieux Dodos")
+  inactive.disconnect!
+end
+
+%w[Bidulon Machin].each do |name|
+  player = Player.create!(in_game_name: name, eos_id: "00#{SecureRandom.hex(16)}", votes_count: 0)
+  travel_to(2.months.ago) { player.connect!("TheIsland_WP", ark_tribe_id: 2, tribe_name: "Bidule") }
+  player.connect!("TheCenter_WP", ark_tribe_id: 3, tribe_name: "Truc")
 end
 
 puts "Seed terminé: #{Player.count} joueurs créés, #{GameSession.where(online: true).count} en ligne"

@@ -24,6 +24,7 @@ Rails.application.routes.draw do
     get :dashboard, to: 'dashboard#index'
     resources :rcon_command_templates
     resources :players, only: [:index, :edit, :update, :destroy]
+    resources :tribes, only: [:index, :destroy]
     resources :banned_players, only: [:index, :create, :destroy]
     resources :monthly_rewards, only: [:index, :create] do
       collection { patch :tiers }

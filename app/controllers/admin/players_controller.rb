@@ -5,6 +5,12 @@ module Admin
     PLAYERS = Player.arel_table
     SESSIONS = GameSession.arel_table
 
+    FIRST_TRIBE_NAME_SQL = <<~SQL.squish.freeze
+      SELECT MIN(LOWER(tribes.name)) FROM tribe_memberships
+      JOIN tribes ON tribes.id = tribe_memberships.tribe_id
+      WHERE tribe_memberships.player_id = players.id
+    SQL
+
     # Tri texte insensible à la casse, valeurs vides toujours à la fin
     TEXT_SORT = ->(column) { ->(dir) { [PLAYERS[column].lower.public_send(dir).nulls_last] } }
 
@@ -12,7 +18,8 @@ module Admin
     SORTABLE_COLUMNS = {
       "name" => TEXT_SORT.call(:in_game_name),
       "platform" => TEXT_SORT.call(:platform_name),
-      "tribe" => TEXT_SORT.call(:tribe_name),
+      # Le joueur peut avoir une tribu par map : tri sur le premier nom alphabétique
+      "tribe" => ->(dir) { [Arel.sql("(#{FIRST_TRIBE_NAME_SQL}) #{dir.upcase} NULLS LAST")] },
       "discord" => TEXT_SORT.call(:discord_name),
       # votes_count nul compté comme 0
       "votes" => ->(dir) { [PLAYERS.coalesce(PLAYERS[:votes_count], 0).public_send(dir)] },
@@ -32,7 +39,7 @@ module Admin
       @sort = params[:sort].to_s if SORTABLE_COLUMNS.key?(params[:sort].to_s)
       @direction = %w[asc desc].include?(params[:direction]) ? params[:direction] : DEFAULT_DIRECTIONS[@sort]
 
-      scope = policy_scope(Player).eager_load(:game_session)
+      scope = policy_scope(Player).eager_load(:game_session).preload(:tribes)
       scope = scope.search_by_query(@query) if @query.present?
       @players = apply_sort(scope)
     end
@@ -82,8 +89,6 @@ module Admin
         :in_game_name,
         :platform_name,
         :eos_id,
-        :tribe_id,
-        :tribe_name,
         :discord_name,
         :discord_id,
         :votes_count
