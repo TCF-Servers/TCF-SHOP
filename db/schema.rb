@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_02_100003) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_08_100004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -78,14 +78,14 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_02_100003) do
     t.string "platform_name"
     t.string "in_game_name"
     t.string "eos_id"
-    t.string "tribe_id"
-    t.string "tribe_name"
     t.string "discord_name"
     t.string "discord_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "votes_count"
+    t.datetime "last_seen_at"
     t.index ["eos_id"], name: "index_players_on_eos_id", unique: true
+    t.index ["last_seen_at"], name: "index_players_on_last_seen_at"
   end
 
   create_table "rcon_command_templates", force: :cascade do |t|
@@ -127,6 +127,27 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_02_100003) do
     t.index ["created_at"], name: "index_solid_cable_messages_on_created_at"
   end
 
+  create_table "tribe_memberships", force: :cascade do |t|
+    t.bigint "player_id", null: false
+    t.bigint "tribe_id", null: false
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["player_id", "tribe_id"], name: "index_tribe_memberships_on_player_id_and_tribe_id", unique: true
+    t.index ["tribe_id"], name: "index_tribe_memberships_on_tribe_id"
+  end
+
+  create_table "tribes", force: :cascade do |t|
+    t.string "map_name", null: false
+    t.bigint "ark_tribe_id", null: false
+    t.string "name"
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["last_seen_at"], name: "index_tribes_on_last_seen_at"
+    t.index ["map_name", "ark_tribe_id"], name: "index_tribes_on_map_name_and_ark_tribe_id", unique: true
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
@@ -165,6 +186,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_02_100003) do
   add_foreign_key "rcon_executions", "players"
   add_foreign_key "rcon_executions", "rcon_command_templates"
   add_foreign_key "rcon_executions", "users"
+  add_foreign_key "tribe_memberships", "players", on_delete: :cascade
+  add_foreign_key "tribe_memberships", "tribes", on_delete: :cascade
   add_foreign_key "users", "players"
   add_foreign_key "votes", "players"
 end

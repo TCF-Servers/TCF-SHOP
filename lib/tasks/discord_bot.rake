@@ -94,16 +94,15 @@ namespace :discord do
                   end
 
                   player.platform_name = platform_name
-                  player.tribe_id = tribe_id
-                  player.tribe_name = tribe_name
                   player.discord_name = discord_name
                   player.discord_id = discord_id
 
                   # Sauvegarder le joueur
                   player.save
 
-                  # Créer une nouvelle session de jeu
-                  player.connect!(map_name)
+                  # Créer une nouvelle session de jeu et mettre à jour la tribu de cette map
+                  # (un TribeId à 0 = pas de perso sur cette map : les tribus ne sont pas touchées)
+                  player.connect!(map_name, ark_tribe_id: tribe_id, tribe_name: tribe_name)
                   puts "Session de jeu créée pour #{in_game_name} sur #{map_name}"
 
                   # Traiter les votes non processed lors de la connexion
@@ -288,6 +287,8 @@ namespace :discord do
           if cleanup_hours.include?(now.hour) && now.min >= 15 && last_cleanup_slot != current_slot
             begin
               count = GameSession.online.count
+              # Ces joueurs étaient actifs jusqu'au restart : on met à jour leur dernière activité
+              Player.where(id: GameSession.online.select(:player_id)).update_all(last_seen_at: now)
               GameSession.online.update_all(online: false, updated_at: now)
               last_cleanup_slot = current_slot
               puts "[#{now}] Nettoyage post-restart: #{count} sessions passées hors-ligne"

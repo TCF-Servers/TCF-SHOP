@@ -1,0 +1,63 @@
+<% content_for(:page_title) { "Tribus" } %>
+
+<div class="admin-section">
+  <div class="admin-section-header">
+    <h2 class="admin-section-title">
+      <span class="admin-section-title-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 21h18"/>
+          <path d="M5 21V8l7-5 7 5v13"/>
+          <path d="M9 21v-6h6v6"/>
+        </svg>
+      </span>
+      <%= @filter == "inactive" ? "Tribus inactives" : "Tribus" %> (<%= @tribes.size %>)
+    </h2>
+
+    <%= form_with url: admin_tribes_path, method: :get,
+                  data: { controller: "search-form", action: "change->search-form#submit", turbo_frame: "tribes_table", turbo_action: "advance" },
+                  class: "admin-search-form d-flex gap-2" do |f| %>
+      <%= f.select :filter,
+                   [["Inactives depuis 1 mois", "inactive"], ["Toutes les tribus", "all"]],
+                   { selected: @filter }, class: "form-select" %>
+      <%= f.select :map,
+                   @maps.map { |m| [Tribe.new(map_name: m).formatted_map_name, m] },
+                   { selected: @map, include_blank: "Toutes les maps" }, class: "form-select" %>
+    <% end %>
+  </div>
+
+  <% if @filter == "inactive" %>
+    <p class="text-muted small">
+      Tribus sans connexion sur leur map depuis 1 mois et dont aucun membre ne s'est connecté
+      sur le cluster depuis 1 mois. Une tribu dont les membres jouent sur une autre map n'apparaît pas ici.
+    </p>
+  <% end %>
+
+  <%= turbo_frame_tag "tribes_table" do %>
+    <div class="admin-table-container">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Map</th>
+            <th>Tribu</th>
+            <th>Membres</th>
+            <th>Activité sur la map</th>
+            <th>Activité d'un membre (cluster)</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tribes_table_body">
+          <% @tribes.each do |tribe| %>
+            <%= render "tribe_row", tribe: tribe %>
+          <% end %>
+          <% if @tribes.empty? %>
+            <tr id="tribes_empty">
+              <td colspan="6" class="admin-table-empty">
+                <%= @filter == "inactive" ? "Aucune tribu à nettoyer" : "Aucune tribu enregistrée" %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>

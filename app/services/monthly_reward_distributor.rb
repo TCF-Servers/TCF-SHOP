@@ -26,7 +26,7 @@ class MonthlyRewardDistributor
       Player.from(counts, :players)
             .where("players.reward_rank <= ?", MonthlyRewardTier::MAX_RANK)
             .order("players.reward_rank ASC, players.in_game_name ASC")
-            .includes(:game_session)
+            .includes(:game_session, :tribes)
     end
 
     # Classement du mois croisé avec le barème : seuls les rangs dotés d'un palier sont gardés.

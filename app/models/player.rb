@@ -5,6 +5,8 @@ class Player < ApplicationRecord
   has_many :valid_votes, -> { where(vote_valid: true) }, class_name: 'Vote'
   has_many :rcon_executions, dependent: :nullify
   has_many :monthly_rewards, dependent: :nullify
+  has_many :tribe_memberships, dependent: :delete_all
+  has_many :tribes, through: :tribe_memberships
 
   validates :eos_id, uniqueness: true, allow_blank: true
   
@@ -18,7 +20,8 @@ class Player < ApplicationRecord
                   }
 
   pg_search_scope :search_by_query,
-                  against: { in_game_name: 'A', tribe_name: 'B', eos_id: 'C' },
+                  against: { in_game_name: 'A', eos_id: 'C' },
+                  associated_against: { tribes: { name: 'B' } },
                   using: {
                     tsearch: { prefix: true, any_word: true },
                     trigram: { threshold: 0.2 }
@@ -33,21 +36,42 @@ class Player < ApplicationRecord
     game_session&.map_name
   end
   
-  def connect!(map_name)
-    # Créer ou mettre à jour la session
-    self.update(votes_count: self.valid_votes.count) if self.votes_count.nil?
-    
-    if game_session.nil?
-      create_game_session(map_name: map_name, online: true)
-    else
-      game_session.connect!(map_name)
+  # Connexion sur une map. Met à jour la dernière activité du joueur et, si le serveur
+  # envoie un ID de tribu valide, la tribu (nom, dernière activité) et son appartenance.
+  # Un ID 0 (pas de perso sur cette map, ex. reconnexion sur la mauvaise map) ne touche
+  # à aucune tribu : les appartenances existantes sont conservées.
+  def connect!(map_name, ark_tribe_id: nil, tribe_name: nil)
+    now = Time.current
+
+    transaction do
+      self.votes_count = valid_votes.count if votes_count.nil?
+      update!(last_seen_at: now)
+
+      if game_session.nil?
+        create_game_session!(map_name: map_name, online: true)
+      else
+        game_session.connect!(map_name)
+      end
+
+      record_tribe!(map_name, ark_tribe_id, tribe_name, now)
     end
   end
-  
+
   def disconnect!
+    update_column(:last_seen_at, Time.current) if persisted?
     game_session&.disconnect!
   end
-  
+
+  # Tribu du joueur sur une map donnée
+  def tribe_on(map_name)
+    tribes.find_by(map_name: map_name)
+  end
+
+  # Noms des tribus du joueur (toutes maps), pour l'affichage
+  def tribe_names
+    tribes.map(&:name).compact_blank.uniq.sort.join(", ")
+  end
+
   # Méthode pour vérifier si le joueur peut voter
   # Ne compte que les votes valides et ajoute une marge de 5 minutes
   def can_vote?(hours = 2, max_votes = 3)
@@ -91,5 +115,23 @@ class Player < ApplicationRecord
     return nil if first_word.blank?
     
     search_by_name(first_word).first
+  end
+
+  private
+
+  def record_tribe!(map_name, ark_tribe_id, tribe_name, seen_at)
+    ark_id = Tribe.parse_ark_id(ark_tribe_id)
+    return if map_name.blank? || ark_id.nil?
+
+    tribe = Tribe.create_or_find_by!(map_name: map_name, ark_tribe_id: ark_id)
+    tribe.name = tribe_name if tribe_name.present? # le nom suit les renommages en jeu
+    tribe.update!(last_seen_at: seen_at)
+
+    # Un joueur n'a qu'une tribu par map : il a quitté ses anciennes tribus sur cette map
+    tribe_memberships.where(tribe_id: Tribe.where(map_name: map_name).where.not(id: tribe.id)).delete_all
+
+    membership = tribe_memberships.create_or_find_by!(tribe: tribe)
+    membership.update!(last_seen_at: seen_at)
+    tribes.reset
   end
 end

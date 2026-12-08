@@ -33,6 +33,14 @@
         Joueurs
         <span class="admin-nav-badge"><%= @online_players_count || 0 %></span>
       <% end %>
+      <%= link_to admin_tribes_path, class: "admin-nav-item #{'active' if controller_name == 'tribes'}" do %>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 21h18"/>
+          <path d="M5 21V8l7-5 7 5v13"/>
+          <path d="M9 21v-6h6v6"/>
+        </svg>
+        Tribus
+      <% end %>
       <%= link_to admin_banned_players_path, class: "admin-nav-item #{'active' if controller_name == 'banned_players'}" do %>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"/>

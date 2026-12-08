@@ -1,0 +1,51 @@
+<% last_member_seen_at = tribe.last_member_seen_at %>
+<tr id="<%= dom_id(tribe) %>">
+  <td>
+    <span class="admin-table-map">
+      <span class="admin-table-map-dot <%= tribe.map_css_class %>"></span>
+      <%= tribe.formatted_map_name %>
+    </span>
+  </td>
+  <td>
+    <%= tribe.name.presence || "Sans nom" %>
+    <div class="text-muted small font-monospace">ID <%= tribe.ark_tribe_id %></div>
+  </td>
+  <td>
+    <% if tribe.players.any? %>
+      <% tribe.players.sort_by { |p| p.in_game_name.to_s.downcase }.each_with_index do |player, i| %>
+        <%= ", " if i.positive? %><%= link_to player.in_game_name.presence || player.eos_id,
+                                              edit_admin_player_path(player), class: "admin-banlist-player-link" %>
+      <% end %>
+    <% else %>
+      <span class="text-muted">Aucun membre connu</span>
+    <% end %>
+  </td>
+  <td class="admin-table-date">
+    <% if tribe.last_seen_at %>
+      <span title="<%= l(tribe.last_seen_at, format: '%d/%m/%Y %H:%M') %>">il y a <%= ElapsedTime.since(tribe.last_seen_at) %></span>
+    <% else %>
+      —
+    <% end %>
+  </td>
+  <td class="admin-table-date">
+    <% if last_member_seen_at %>
+      <span title="<%= l(last_member_seen_at, format: '%d/%m/%Y %H:%M') %>">il y a <%= ElapsedTime.since(last_member_seen_at) %></span>
+    <% else %>
+      —
+    <% end %>
+  </td>
+  <td class="text-end">
+    <button type="button" class="admin-btn-icon danger" title="Retirer du suivi"
+            data-controller="swal-confirm"
+            data-action="click->swal-confirm#confirm"
+            data-swal-confirm-url-value="<%= admin_tribe_path(tribe) %>"
+            data-swal-confirm-title-value="Retirer cette tribu du suivi ?"
+            data-swal-confirm-text-value="À faire une fois la tribu nettoyée en jeu. Elle réapparaîtra si un membre se reconnecte avec elle."
+            data-swal-confirm-confirm-text-value="Retirer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="3 6 5 6 21 6"/>
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+      </svg>
+    </button>
+  </td>
+</tr>
