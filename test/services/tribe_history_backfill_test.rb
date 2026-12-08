@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 class TribeHistoryBackfillTest < ActiveSupport::TestCase
   EOS = "0002aabbccddeeff00112233445566ff".freeze
@@ -22,8 +23,10 @@ class TribeHistoryBackfillTest < ActiveSupport::TestCase
     assert_in_delta 3.weeks.ago, Tribe.find_by!(name: "Bidule").last_seen_at, 1
     assert_in_delta 1.day.ago, player.last_seen_at, 1
     assert_not Tribe.exists?(ark_tribe_id: 99)
+    assert_equal 3, stats.messages
     assert_equal 2, stats.logins
-    assert_equal 1, stats.logoffs
+    # La déconnexion est suivie d'une connexion plus récente : inutile de la rejouer
+    assert_equal 0, stats.logoffs
     assert_equal 1, stats.players_created
     assert_equal 2, stats.tribes_created
   end
@@ -80,7 +83,50 @@ class TribeHistoryBackfillTest < ActiveSupport::TestCase
     assert_equal 0, Player.count
   end
 
+  test "n'applique que les événements utiles, avec le même résultat que le rejeu complet" do
+    other = "0003aabbccddeeff00112233445566ff"
+    messages = [
+      login("TheIsland_WP", 2, "Bidule", 40.days.ago),
+      login("TheIsland_WP", 2, "Bidule", 30.days.ago),
+      logoff(30.days.ago + 1.hour),
+      login("TheCenter_WP", 3, "Truc", 25.days.ago),
+      login("TheIsland_WP", 5, "Nouvelle", 20.days.ago), # change de tribu sur The Island
+      login("TheIsland_WP", 2, "Bidule renommée", 15.days.ago, eos: other),
+      login("LostColony_WP", 0, "", 10.days.ago), # mauvaise map
+      login("TheCenter_WP", 3, "Truc", 5.days.ago),
+      login("TheCenter_WP", 3, "Truc", 4.days.ago, eos: other),
+      logoff(4.days.ago + 2.hours),
+      { "id" => "1", "timestamp" => 3.days.ago.iso8601(3), "content" => "**TheIsland_WP:** Player logged in" }
+    ].sort_by { |m| m["timestamp"] }.reverse
+    @messages = messages
+
+    # Rejeu complet de référence : tous les messages avec un EOS ID, sans filtrage
+    all_events = ->(events) { events.reject { |message, _| message.eos_id.blank? } }
+    full = snapshot_after { |backfill| backfill.stub(:latest_events, all_events) { backfill.call } }
+    filtered_stats = nil
+    filtered = snapshot_after { |backfill| filtered_stats = backfill.call }
+
+    assert_equal full, filtered
+    assert_equal 11, filtered_stats.messages
+    assert_equal 1, filtered_stats.ignored
+    assert_operator filtered_stats.applied, :<, 10
+  end
+
   private
+
+  # Joue la reprise sur `@messages` à partir d'une base vide et renvoie l'état obtenu
+  def snapshot_after(&)
+    [TribeMembership, Tribe, GameSession, Player].each(&:delete_all)
+    pages = [@messages]
+    backfill = TribeHistoryBackfill.new(since: 2.months.ago, fetch_page: ->(_) { pages.shift || [] }, logger: nil)
+    yield backfill
+    {
+      players: Player.order(:eos_id).pluck(:eos_id, :last_seen_at, :in_game_name),
+      tribes: Tribe.order(:map_name, :ark_tribe_id).pluck(:map_name, :ark_tribe_id, :name, :last_seen_at),
+      memberships: TribeMembership.joins(:player, :tribe).order("players.eos_id", "tribes.map_name")
+                                  .pluck("players.eos_id", "tribes.map_name", "tribes.ark_tribe_id", :last_seen_at)
+    }
+  end
 
   def run_backfill(messages, since:, dry_run: false)
     pages = [messages]
@@ -88,12 +134,12 @@ class TribeHistoryBackfillTest < ActiveSupport::TestCase
     TribeHistoryBackfill.new(since: since, fetch_page: fetch, logger: nil).call(dry_run: dry_run)
   end
 
-  def login(map_name, tribe_id, tribe_name, at)
+  def login(map_name, tribe_id, tribe_name, at, eos: EOS)
     raw(at, <<~MSG)
       **#{map_name.delete_suffix('_WP')}_WP:** Player logged in
       **PlatformName:** `Steam`
       **IngameName**: `Wulfens`
-      **EOS:** `#{EOS}`
+      **EOS:** `#{eos}`
       **TribeId:** `#{tribe_id}`
       **TribeName:** `#{tribe_name}`
     MSG
