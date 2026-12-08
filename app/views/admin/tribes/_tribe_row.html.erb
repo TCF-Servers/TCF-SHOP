@@ -8,7 +8,7 @@
   </td>
   <td>
     <%= tribe.name.presence || "Sans nom" %>
-    <div class="text-muted small font-monospace">ID <%= tribe.ark_tribe_id %></div>
+    <div class="admin-tribes-id">ID <%= tribe.ark_tribe_id %></div>
   </td>
   <td>
     <% if tribe.players.any? %>
@@ -17,7 +17,7 @@
                                               edit_admin_player_path(player), class: "admin-banlist-player-link" %>
       <% end %>
     <% else %>
-      <span class="text-muted">Aucun membre connu</span>
+      <span class="admin-tribes-no-member">Aucun membre connu</span>
     <% end %>
   </td>
   <td class="admin-table-date">
